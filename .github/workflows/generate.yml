@@ -1,0 +1,66 @@
+name: Generate Go Code from Proto Files
+
+on:
+  push:
+    branches:
+      - main  # Или master, в зависимости от твоей ветки
+    paths:
+      - '.github/workflows/generate.yml'  # Запускать при изменении этого файла
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Checkout Generated Repository
+      uses: actions/checkout@v4
+      with:
+        repository: thebakosh/Microservices-generated
+        token: ${{ secrets.PAT_TOKEN }}
+        path: generated
+
+    - name: Clone Proto Files Repository
+      run: |
+        git clone https://github.com/thebakosh/Microservices-protos.git protos
+
+    - name: Set up Go
+      uses: actions/setup-go@v4
+      with:
+        go-version: '1.21'
+
+    - name: Install Protobuf Compiler
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y protobuf-compiler
+
+    - name: Install Go Plugins
+      run: |
+        go install google.golang.org/protobuf/cmd/protoc-gen-go@v1.35.0
+        go install google.golang.org/grpc/cmd/protoc-gen-go-grpc@v1.6.1
+
+    - name: Generate Go Code from Proto Files
+      run: |
+        cd protos
+        protoc --proto_path=. \
+               --go_out=../generated \
+               --go-grpc_out=../generated \
+               payment/v1/payment.proto \
+               order/v1/order.proto
+
+    - name: Commit and Push Generated Files
+      run: |
+        cd generated
+        git config --local user.email "action@github.com"
+        git config --local user.name "GitHub Action"
+        git add .
+        git commit -m "Auto-generated Go code from proto files" || echo "No changes to commit"
+        git push origin main  # Или master
+
+    - name: Create Tag
+      run: |
+        cd generated
+        # Get latest tag and increment
+        LATEST_TAG=$(git describe --tags --abbrev=0 2>/dev/null || echo "v0.0.0")
+        NEW_TAG=$(echo $LATEST_TAG | awk -F. '{print $1"."$2"."($3+1)}')
+        git tag $NEW_TAG
+        git push origin $NEW_TAG

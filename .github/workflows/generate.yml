@@ -59,9 +59,14 @@ jobs:
     - name: Create Tag
       run: |
         cd generated
-        # Get latest tag and increment
+    
+        VERSION="v0.0.2"
+    
         git fetch --tags
-        LATEST_TAG=$(git describe --tags --abbrev=0 2>/dev/null || echo "v0.0.0")
-        NEW_TAG=$(echo $LATEST_TAG | awk -F. '{print $1"."$2"."($3+1)}')
-        git tag $NEW_TAG
-        git push origin $NEW_TAG
+    
+        if git rev-parse "$VERSION" >/dev/null 2>&1; then
+          echo "Tag already exists, skipping"
+        else
+          git tag $VERSION
+          git push origin $VERSION
+        fi
